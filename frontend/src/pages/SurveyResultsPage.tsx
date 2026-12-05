@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { PageTitle, Panel, StatCard } from '@feedback/ui'
+import { BarChart, PageTitle, Panel, StatCard } from '@feedback/ui'
 import { Link, useParams } from 'react-router-dom'
 
 import { api } from '../api'
@@ -52,28 +52,7 @@ function SurveyResultsContent({ surveyId }: { surveyId: string }) {
           </div>
           <Panel>
             <h2>Распределение ответов</h2>
-            <div className="results">
-              {results.options.map((option) => (
-                <div key={option.id} className="result-item">
-                  <div className="result-label">
-                    <span>{option.text}</span>
-                    <strong>{option.percent}%</strong>
-                  </div>
-                  <div className="result-track">
-                    <div
-                      className="result-fill"
-                      style={{ width: `${option.percent}%` }}
-                      role="progressbar"
-                      aria-label={`Результат: ${option.text}`}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={option.percent}
-                    />
-                  </div>
-                  <small>{option.votes} голосов</small>
-                </div>
-              ))}
-            </div>
+            <BarChart data={results.options.map((option) => ({ label: option.text, value: option.votes }))} />
           </Panel>
           <p><Link to={`/surveys/${surveyId}`}>Вернуться к голосованию</Link></p>
         </>

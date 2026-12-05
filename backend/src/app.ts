@@ -1,4 +1,4 @@
-import express, { type Express, type Request, type Response } from 'express'
+import express, { type Express, type Request, type Response, type NextFunction } from 'express'
 
 import { createStore, type Store } from './data/store.js'
 
@@ -90,6 +90,25 @@ export function createApp(store: Store = createStore()): Express {
     const feedback = store.addFeedback(typeof name === 'string' && name.trim() ? name.trim() : 'Анонимно', message.trim())
 
     response.status(201).json(feedback)
+  })
+
+  app.use((_request: Request, response: Response) => {
+    response.status(404).json({ error: 'Маршрут не найден' })
+  })
+
+  app.use((error: unknown, _request: Request, response: Response, next: NextFunction) => {
+    if (response.headersSent) {
+      next(error)
+
+      return
+    }
+
+    if (error instanceof SyntaxError) {
+      response.status(400).json({ error: 'Некорректный JSON' })
+
+      return
+    }
+    response.status(500).json({ error: 'Внутренняя ошибка сервера' })
   })
 
   return app

@@ -90,3 +90,57 @@ describe('API платформы', () => {
     expect(percent(3, 4)).toBe(75)
   })
 })
+
+describe('UC-01: голосование', () => {
+  it('increments only the selected count and updates percentages and list', async () => {
+    const app = createApp(createStore())
+    const detail = await request(app).get('/api/surveys/1')
+
+    expect(detail.status).toBe(200)
+    expect(detail.body.options[0].votes).toBe(4)
+    const vote = await request(app).post('/api/surveys/1/votes').send({ optionId: '1a' })
+
+    expect(vote.status).toBe(201)
+    const results = await request(app).get('/api/surveys/1/results')
+
+    expect(results.body.totalVotes).toBe(15)
+    expect(results.body.options.map((option: { votes: number }) => option.votes)).toEqual([5, 7, 3])
+    expect(results.body.options[0].percent).toBe(33)
+    const list = await request(app).get('/api/surveys')
+
+    expect(list.body[0].totalVotes).toBe(15)
+  })
+
+  it('rejects invalid votes without changing results', async () => {
+    const app = createApp(createStore())
+
+    for (const body of [{}, { optionId: '' }, { optionId: '2a' }]) {
+      expect((await request(app).post('/api/surveys/1/votes').send(body)).status).toBe(400)
+    }
+    expect((await request(app).post('/api/surveys/missing/votes').send({ optionId: '1a' })).status).toBe(404)
+    expect((await request(app).get('/api/surveys/missing/results')).status).toBe(404)
+    expect((await request(app).get('/api/surveys/1/results')).body.totalVotes).toBe(14)
+  })
+
+  it('handles malformed and missing request bodies as JSON errors', async () => {
+    const app = createApp(createStore())
+
+    for (const path of ['/api/surveys', '/api/surveys/1/votes', '/api/feedback']) {
+      expect((await request(app).post(path)).status).toBe(400)
+      const invalid = await request(app).post(path).set('Content-Type', 'application/json').send('{')
+
+      expect(invalid.status).toBe(400)
+      expect(invalid.body.error).toBe('Некорректный JSON')
+    }
+  })
+
+  it('accepts a feedback and returns a healthy API status', async () => {
+    const app = createApp(createStore())
+
+    expect((await request(app).get('/api/health')).body).toEqual({ status: 'ok' })
+    const feedback = await request(app).post('/api/feedback').send({ message: 'Спасибо!' })
+
+    expect(feedback.status).toBe(201)
+    expect(feedback.body).toMatchObject({ name: 'Анонимно', message: 'Спасибо!' })
+  })
+})
