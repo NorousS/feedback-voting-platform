@@ -1,5 +1,8 @@
+import { randomBytes } from 'node:crypto'
+
 import express, { type Express, type Request, type Response, type NextFunction } from 'express'
 
+import { checkPassword, currentUser, endSession, hashPassword, startSession } from './auth.js'
 import { createStore, type Store } from './data/store.js'
 
 function isText(value: unknown): value is string {
@@ -17,7 +20,89 @@ function fields(value: unknown): Record<string, unknown> {
 export function createApp(store: Store = createStore()): Express {
   const app = express()
 
-  app.use(express.json())
+  app.use(express.json({ limit: '100kb' }))
+
+  // JSON-only writes and an Origin check keep browser requests same-origin.
+  app.use('/api', (request, response, next) => {
+    const origin = request.get('origin')
+    const allowedOrigins = new Set([`${request.protocol}://${request.get('host')}`])
+
+    if (process.env.FRONTEND_ORIGIN) allowedOrigins.add(process.env.FRONTEND_ORIGIN)
+
+    if (process.env.NODE_ENV !== 'production') {
+      allowedOrigins.add('http://127.0.0.1:5174')
+      allowedOrigins.add('http://localhost:5174')
+    }
+
+    if (request.method === 'POST' && origin && !allowedOrigins.has(origin)) {
+      response.status(403).json({ error: 'Запрос с другого сайта запрещён' })
+
+      return
+    }
+    next()
+  })
+
+  app.get('/api/auth/me', (request, response) => {
+    response.set('Cache-Control', 'no-store').json({ user: currentUser(store, request) ?? null })
+  })
+
+  app.post('/api/auth/register', async (request, response) => {
+    const { username, password } = fields(request.body)
+
+    if (typeof username !== 'string' || !/^[a-zA-Z0-9_]{3,32}$/.test(username.trim()) ||
+        typeof password !== 'string' || password.length < 8 || password.length > 128) {
+      response.status(400).json({ error: 'Логин: 3–32 латинские буквы, цифры или _. Пароль: 8–128 символов.' })
+
+      return
+    }
+    const salt = randomBytes(16).toString('hex')
+    const passwordHash = await hashPassword(password, salt)
+    const user = store.addUser(username.trim().toLowerCase(), salt, passwordHash)
+
+    if (!user) {
+      response.status(409).json({ error: 'Этот логин уже занят' })
+
+      return
+    }
+    startSession(store, user, request, response)
+    response.status(201).json({ user })
+  })
+
+  app.post('/api/auth/login', async (request, response) => {
+    const { username, password } = fields(request.body)
+
+    if (typeof username !== 'string' || username.length > 32 || typeof password !== 'string' ||
+        password.length < 8 || password.length > 128) {
+      response.status(400).json({ error: 'Укажите логин и пароль длиной от 8 до 128 символов' })
+
+      return
+    }
+    const credentials = store.findUser(username.trim())
+
+    if (!credentials || !await checkPassword(password, credentials.salt, credentials.passwordHash)) {
+      response.status(401).json({ error: 'Неверный логин или пароль' })
+
+      return
+    }
+    const user = { id: credentials.id, username: credentials.username }
+
+    startSession(store, user, request, response)
+    response.json({ user })
+  })
+
+  app.post('/api/auth/logout', (request, response) => {
+    endSession(store, request, response)
+    response.json({ success: true })
+  })
+
+  app.use('/api', (request, response, next) => {
+    if (request.method === 'POST' && !currentUser(store, request)) {
+      response.status(401).json({ error: 'Для этого действия войдите в аккаунт' })
+
+      return
+    }
+    next()
+  })
 
   app.get('/api/health', (_request: Request, response: Response) => {
     response.json({ status: 'ok' })
@@ -77,6 +162,15 @@ export function createApp(store: Store = createStore()): Express {
       return
     }
     response.status(201).json({ success: true })
+  })
+
+  app.get('/api/feedback', (request: Request, response: Response) => {
+    if (!currentUser(store, request)) {
+      response.status(401).json({ error: 'Для просмотра отзывов войдите в аккаунт' })
+
+      return
+    }
+    response.set('Cache-Control', 'no-store').json(store.listFeedback())
   })
 
   app.post('/api/feedback', (request: Request, response: Response) => {

@@ -51,6 +51,7 @@ async function click(element: Element | null): Promise<void> {
 }
 
 beforeEach(() => {
+  vi.spyOn(api, 'me').mockResolvedValue({ user: { id: 'student-id', username: 'student' } })
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   container = document.createElement('div')
   document.body.appendChild(container)

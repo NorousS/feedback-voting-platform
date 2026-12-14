@@ -237,3 +237,19 @@ p { line-height: 1.6; }
 @media (prefers-reduced-motion: reduce) {
   .app-shell { transition: none; }
 }
+
+.auth-page { max-width: 560px; margin: 0 auto; }
+.auth-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; }
+.username { max-width: 150px; overflow-wrap: anywhere; font-weight: 600; }
+.auth-page small { color: var(--muted); }
+@media (max-width: 520px) {
+  .auth-actions { width: 100%; justify-content: flex-end; }
+}
+
+.feedback-section { margin-top: 32px; }
+.feedback-list { display: grid; gap: 16px; list-style: none; padding: 0; }
+.feedback-card { padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.feedback-meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+.feedback-meta strong { overflow-wrap: anywhere; min-width: 0; }
+.feedback-meta time { color: var(--muted); font-size: 13px; }
+.feedback-message { white-space: pre-wrap; overflow-wrap: anywhere; margin: 14px 0 0; }

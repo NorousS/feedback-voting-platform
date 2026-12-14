@@ -19,3 +19,9 @@ npm-debug.log*
 .idea/
 
 .DS_Store
+
+# Local SQLite data (never publish users or sessions)
+backend/data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

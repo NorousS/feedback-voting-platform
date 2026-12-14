@@ -11,6 +11,7 @@ let survey: Survey
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  vi.spyOn(api, 'me').mockResolvedValue({ user: { id: 'student-id', username: 'student' } })
   survey = {
     id: 'demo', title: 'Какой формат выбрать?', description: 'Опрос для команды',
     options: [{ id: 'a', text: 'Онлайн', votes: 0 }, { id: 'b', text: 'Очно', votes: 0 }]
